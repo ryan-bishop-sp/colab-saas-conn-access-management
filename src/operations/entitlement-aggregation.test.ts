@@ -137,6 +137,89 @@ describe('entitlement application enrichment', () => {
         expect(client.updateEntitlementMetadata).not.toHaveBeenCalled()
     })
 
+    describe('native description toggle', () => {
+        const withNative = (entitlement: EntitlementV2025, description: unknown): EntitlementV2025 => ({
+            ...entitlement,
+            attributes: { description },
+        })
+        const descriptionPatches = (client: ReturnType<typeof makeClient>) =>
+            Object.fromEntries(
+                client.patchEntitlement.mock.calls.map(([id, patch]) => [
+                    id,
+                    (patch as Array<{ path: string; value: string }>).find((op) => op.path === '/description')?.value,
+                ])
+            )
+
+        it('uses the native description when on and falls back to the generated description when blank', async () => {
+            const client = makeClient([withNative(prod, 'Admins for the Example portal'), withNative(dev, '  ')])
+
+            await run(client, definition('Example', { useNativeDescription: true }))
+
+            expect(descriptionPatches(client)).toEqual({
+                'prod-admin': 'Admins for the Example portal [AMC-ENT:Example]',
+                'dev-user': 'Example access in Prod [AMC-ENT:Example]',
+            })
+        })
+
+        it('ignores the native description when off', async () => {
+            const client = makeClient([withNative(prod, 'Admins for the Example portal')])
+
+            await run(client, definition('Example'))
+
+            expect(descriptionPatches(client)).toEqual({ 'prod-admin': 'Example access in Prod [AMC-ENT:Example]' })
+        })
+
+        it('strips ownership markers from the native text and reads multi-valued attributes', async () => {
+            const client = makeClient([
+                withNative(prod, 'Portal admins [AMC-ENT:Other]'),
+                withNative(dev, ['', 'Portal users']),
+            ])
+
+            await run(client, definition('Example', { useNativeDescription: true }))
+
+            expect(descriptionPatches(client)).toEqual({
+                'prod-admin': 'Portal admins [AMC-ENT:Example]',
+                'dev-user': 'Portal users [AMC-ENT:Example]',
+            })
+        })
+
+        it('does not patch when the native description is already applied', async () => {
+            const client = makeClient([
+                {
+                    ...withNative(prod, 'Admins for the Example portal'),
+                    name: 'Example - Prod - Admin',
+                    description: 'Admins for the Example portal [AMC-ENT:Example]',
+                    accessModelMetadata: {
+                        attributes: [
+                            { key: 'businessApplication', values: [{ value: 'exampleApp' }] },
+                            { key: 'environment', values: [{ value: 'Prod' }] },
+                        ],
+                    },
+                },
+            ])
+
+            await run(client, definition('Example', { useNativeDescription: true }))
+
+            expect(client.patchEntitlement).not.toHaveBeenCalled()
+            expect(client.updateEntitlementMetadata).not.toHaveBeenCalled()
+        })
+
+        it('does not overwrite an unowned manually managed description', async () => {
+            const client = makeClient([
+                {
+                    ...withNative(prod, 'Admins for the Example portal'),
+                    description: 'Curated description',
+                    manuallyUpdatedFields: { DESCRIPTION: true },
+                },
+            ])
+
+            await expect(run(client, definition('Example', { useNativeDescription: true }))).rejects.toThrow(
+                'manually managed description'
+            )
+            expect(client.patchEntitlement).not.toHaveBeenCalled()
+        })
+    })
+
     it('chunks metadata updates at the API limit', async () => {
         const entitlements = Array.from({ length: 51 }, (_, index) => ({
             ...prod,

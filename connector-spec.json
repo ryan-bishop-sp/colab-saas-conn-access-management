@@ -167,11 +167,18 @@
                                             "helpKey": "Required when a business application name is set. Produces the entitlement name shown in certifications. Use $businessApplication, $technicalName and optionally $environment. Example: $businessApplication - $environment - $technicalName"
                                         },
                                         {
+                                            "key": "useNativeDescription",
+                                            "label": "Use AD description",
+                                            "type": "toggle",
+                                            "required": false,
+                                            "helpKey": "When on, each entitlement uses its native source description (for Active Directory, the group's description attribute). Entitlements whose native description is blank keep the generated description. The ownership marker is always appended."
+                                        },
+                                        {
                                             "key": "descriptionExpression",
                                             "label": "Description expression",
                                             "type": "textarea",
                                             "required": false,
-                                            "helpKey": "Optional description template. The connector automatically appends its ownership marker."
+                                            "helpKey": "Optional description template. Used when Use AD description is off, and as the fallback for entitlements whose AD description is blank when it is on. Use $businessApplication, $environment and $technicalName. The connector automatically appends its ownership marker."
                                         },
                                         {
                                             "key": "businessApplicationMetadataKey",

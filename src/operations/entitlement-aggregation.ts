@@ -47,6 +47,11 @@ const MARKER = 'AMC-ENT'
 const markerFor = (name: string): string => `[${MARKER}:${name}]`
 const markerOwner = (description?: string | null): string | undefined => description?.match(/\[AMC-ENT:([^\]]+)\]/)?.[1]
 const withoutMarker = (description: string): string => description.replace(/\s*\[AMC-ENT:[^\]]+\]\s*/g, ' ').trim()
+const nativeDescription = (entitlement: EntitlementV2025): string => {
+    const value = (entitlement.attributes as Record<string, unknown> | undefined)?.description
+    const text = Array.isArray(value) ? value.find((item) => typeof item === 'string' && item.trim()) : value
+    return typeof text === 'string' ? withoutMarker(text) : ''
+}
 const asExpressions = (definition: EntitlementDefinition): string[] => [
     definition.entitlementExpression,
     ...(definition.additionalEntitlementExpressions ?? []),
@@ -192,9 +197,11 @@ export async function aggregateEntitlements(config: Config, isc: EntitlementAggr
                 )
                 continue
             }
-            const descriptionBase = definition.descriptionExpression
+            const generatedDescription = definition.descriptionExpression
                 ? renders(definition.descriptionExpression, enrichedContext)
                 : withoutMarker(entitlement.description ?? name)
+            const descriptionBase =
+                (definition.useNativeDescription && nativeDescription(entitlement)) || generatedDescription
             const description = `${descriptionBase || name} ${marker}`.trim()
             if (description.length > 2000) {
                 problems.push(`business application "${application}" produced a description over 2000 characters`)

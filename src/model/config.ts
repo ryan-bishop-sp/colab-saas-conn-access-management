@@ -51,6 +51,8 @@ export interface EntitlementDefinition extends Definition {
     displayNameExpression?: string
     /** Optional Velocity expression that produces the entitlement description. */
     descriptionExpression?: string
+    /** Use the source's native description attribute, falling back to the generated description when blank. */
+    useNativeDescription?: boolean
     /** Existing entitlement AMM attribute technical key for the business application. */
     businessApplicationMetadataKey?: string
     /** Technical AMM value for the business application; defaults to businessApplicationName. */
