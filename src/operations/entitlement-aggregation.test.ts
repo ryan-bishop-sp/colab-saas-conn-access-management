@@ -204,6 +204,21 @@ describe('entitlement application enrichment', () => {
             expect(client.updateEntitlementMetadata).not.toHaveBeenCalled()
         })
 
+        it('refuses an entitlement owned by another business application', async () => {
+            const client = makeClient([
+                {
+                    ...withNative(prod, 'Admins for the Example portal'),
+                    description: 'Other access in Prod [AMC-ENT:Other]',
+                },
+            ])
+
+            await expect(run(client, definition('Example', { useNativeDescription: true }))).rejects.toThrow(
+                'owned by business application "Other"'
+            )
+            expect(client.patchEntitlement).not.toHaveBeenCalled()
+            expect(client.updateEntitlementMetadata).not.toHaveBeenCalled()
+        })
+
         it('does not overwrite an unowned manually managed description', async () => {
             const client = makeClient([
                 {
