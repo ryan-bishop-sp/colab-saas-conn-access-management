@@ -29,6 +29,6 @@ export {
     shouldSkipUpdate,
 } from './aggregation'
 export type { EntitlementPatchOptions, ChangeDetectionResult } from './aggregation'
-export { runWithConcurrency } from './concurrency'
+export { runWithConcurrency, yieldToEventLoop } from './concurrency'
 export { searchWithFallback } from './search-fallback'
 export type { SearchFallbackOptions } from './search-fallback'

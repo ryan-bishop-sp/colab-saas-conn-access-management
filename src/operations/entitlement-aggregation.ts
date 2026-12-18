@@ -7,10 +7,14 @@ import {
     buildEntitlementRequestConfig,
     evaluateVelocityExpression,
     runWithConcurrency,
+    yieldToEventLoop,
 } from '../utils'
 
 // Limit concurrent API calls to avoid overwhelming the API
 const API_CONCURRENCY = 8
+
+// Entitlements evaluated between event-loop yields while selecting
+const SELECTION_YIELD_INTERVAL = 500
 
 // ISC API limit for bulk entitlement updates
 const BULK_UPDATE_CHUNK_SIZE = 50
@@ -132,7 +136,8 @@ export async function aggregateEntitlements(config: Config, isc: EntitlementAggr
         logger.debug(`Found ${entitlements.length} entitlements for definition ${definition.name}`)
 
         const selected: EntitlementV2025[] = []
-        for (const entitlement of entitlements) {
+        for (const [index, entitlement] of entitlements.entries()) {
+            if (index > 0 && index % SELECTION_YIELD_INTERVAL === 0) await yieldToEventLoop()
             const context = buildEntitlementVelocityContext(entitlement, {
                 definitionName: definition.name,
                 businessApplication: definition.businessApplicationName,

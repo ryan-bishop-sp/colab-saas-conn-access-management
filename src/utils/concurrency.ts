@@ -1,4 +1,10 @@
 /**
+ * Lets pending timers and I/O run. Call periodically inside long synchronous loops so the
+ * connector keeps sending keep-alives instead of blocking the event loop.
+ */
+export const yieldToEventLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve))
+
+/**
  * Runs async tasks with a maximum concurrency limit.
  * Use to avoid overwhelming the API while still parallelizing work.
  */

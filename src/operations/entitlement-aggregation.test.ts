@@ -299,3 +299,26 @@ describe('entitlement application enrichment', () => {
         expect(client.patchEntitlement).not.toHaveBeenCalled()
     })
 })
+
+describe('large sources', () => {
+    it('yields to the event loop while selecting entitlements', async () => {
+        const filler: EntitlementV2025[] = Array.from({ length: 1200 }, (_, i) => ({
+            id: `filler-${i}`,
+            name: `CN=Filler${i},OU=Elsewhere,DC=example,DC=com`,
+            value: `CN=Filler${i},OU=Elsewhere,DC=example,DC=com`,
+            attribute: 'memberOf',
+        }))
+        const client = makeClient([...filler, prod, dev])
+        const events: string[] = []
+        client.patchEntitlement.mockImplementation(async (id: string) => {
+            events.push('patch')
+            return { id }
+        })
+        setImmediate(() => events.push('other work'))
+
+        await run(client, definition('Example App'))
+
+        expect(events[0]).toBe('other work')
+        expect(client.patchEntitlement).toHaveBeenCalledTimes(2)
+    })
+})
