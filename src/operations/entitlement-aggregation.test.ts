@@ -300,6 +300,24 @@ describe('entitlement application enrichment', () => {
     })
 })
 
+describe('write order', () => {
+    it('patches every entitlement of an application before updating its metadata', async () => {
+        const client = makeClient()
+        const calls: string[] = []
+        client.patchEntitlement.mockImplementation(async (id: string) => {
+            calls.push(`patch ${id}`)
+            return { id }
+        })
+        client.updateEntitlementMetadata.mockImplementation(async () => {
+            calls.push('metadata')
+        })
+
+        await run(client, definition('Example App'))
+
+        expect(calls).toEqual(['patch prod-admin', 'patch dev-user', 'metadata'])
+    })
+})
+
 describe('large sources', () => {
     it('yields to the event loop while selecting entitlements', async () => {
         const filler: EntitlementV2025[] = Array.from({ length: 1200 }, (_, i) => ({

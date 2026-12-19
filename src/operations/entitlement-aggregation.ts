@@ -319,6 +319,13 @@ export async function aggregateEntitlements(config: Config, isc: EntitlementAggr
                 `${targets.length} matched, ${updates.length} update, ${targets.length - updates.length} unchanged`
         )
         if (!definition.dryRun) {
+            // Patch before the metadata bulk update: that update is applied asynchronously and
+            // ISC rejects entitlement patches that land while it is still processing.
+            await runWithConcurrency(updates, API_CONCURRENCY, async (target) => {
+                if (target.patch.length > 0) {
+                    await isc.patchEntitlement(target.entitlement.id!, target.patch)
+                }
+            })
             const metadataGroups = new Map<
                 string,
                 { ids: string[]; values: Array<{ attribute: string; values: string[] }> }
@@ -334,11 +341,6 @@ export async function aggregateEntitlements(config: Config, isc: EntitlementAggr
             )
             await runWithConcurrency(metadataJobs, API_CONCURRENCY, async (group) => {
                 await isc.updateEntitlementMetadata(group.ids, group.values)
-            })
-            await runWithConcurrency(updates, API_CONCURRENCY, async (target) => {
-                if (target.patch.length > 0) {
-                    await isc.patchEntitlement(target.entitlement.id!, target.patch)
-                }
             })
         }
     }
